@@ -1,213 +1,147 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using UnityEngine.SceneManagement;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using DG.Tweening; // DOTween namespace
+
+[System.Serializable]
+public class LeaderboardEntry
+{
+    public int rank;
+    public string playerName;
+    public int gold;
+    public bool isCurrentPlayer;
+}
 
 public class MainMenuManager : MonoBehaviour
 {
-    [Header("Left Panel - UI References")]
-    public TextMeshProUGUI logoText;
-    public TextMeshProUGUI welcomeText;
-    public TextMeshProUGUI goldText;
-    public TextMeshProUGUI versionText;
-    public TextMeshProUGUI onlineCountText;
+    [Header("Left Panel")]
+    [SerializeField] private TextMeshProUGUI logoText;
+    [SerializeField] private TextMeshProUGUI welcomeText;
+    [SerializeField] private TextMeshProUGUI goldText;
+    [SerializeField] private TextMeshProUGUI versionText;
+    [SerializeField] private TextMeshProUGUI onlineCountText;
 
     [Header("Menu Buttons")]
-    public Button enterGameButton;
-    public Button settingsButton;
-    public Button quitButton;
-
-    [Header("Right Panel - Leaderboard")]
-    public GameObject leaderboardPanel;
-    public TextMeshProUGUI leaderboardTitle;
-    public Transform leaderboardContent;
-    public GameObject leaderboardEntryPrefab;
-    public Button refreshLeaderboardButton;
-    public GameObject leaderboardLoading;
+    [SerializeField] private Button enterGameButton;
+    [SerializeField] private Button settingsButton;
+    [SerializeField] private Button quitButton;
 
     [Header("Settings Panel")]
-    public GameObject settingsPanel;
-    public Slider volumeSlider;
-    public Toggle musicToggle;
-    public Toggle sfxToggle;
-    public Button settingsCloseButton;
+    [SerializeField] private GameObject settingsPanel;
+    [SerializeField] private Slider volumeSlider;
+    [SerializeField] private Toggle musicToggle;
+    [SerializeField] private Button settingsCloseButton;
 
-    [Header("Visual Effects")]
-    public Image fadePanel;
-    public float fadeDuration = 0.5f;
+    [Header("Press Animation Settings")]
+    [SerializeField] private float pressScale = 0.9f;
+    [SerializeField] private float pressDuration = 0.1f;
 
-    // Leaderboard data
-    private List<LeaderboardEntry> leaderboardEntries = new List<LeaderboardEntry>();
+    void Awake()
+    {
+        if (settingsPanel != null)
+            settingsPanel.SetActive(false); // Ensure settings start hidden
+    }
 
     void Start()
     {
-        // Initialize UI
         InitializeUI();
-
-        // Setup button listeners
-        SetupButtonListeners();
-
-        // Load leaderboard
-        LoadLeaderboard();
-
-        // Fade in
-        FadeIn();
-    }
-
-    void InitializeUI()
-    {
-        // Load player data
-        string username = PlayerPrefs.GetString("Username", "Guest");
-        int gold = PlayerPrefs.GetInt("Gold", 1000);
-
-        // Update UI
-        welcomeText.text = $"Welcome, {username}!";
-        goldText.text = $"Gold: {gold:N0}";
-
-        // Version text
-        versionText.text = $"v{Application.version}";
-
-        // Update online count (mock)
-        UpdateOnlineCount();
-
-        // Style logo
-        logoText.text = "ECONOMY\nEMPIRE";
-        logoText.fontSize = 72;
-        logoText.color = ColorPalette.Primary;
-        logoText.alignment = TextAlignmentOptions.Center;
-    }
-
-    void SetupButtonListeners()
-    {
-        // Main buttons
-        enterGameButton.onClick.AddListener(OnEnterGameClicked);
-        settingsButton.onClick.AddListener(OnSettingsClicked);
-        quitButton.onClick.AddListener(OnQuitClicked);
-
-        // Leaderboard
-        refreshLeaderboardButton.onClick.AddListener(OnRefreshLeaderboardClicked);
-
-        // Settings panel
-        settingsCloseButton.onClick.AddListener(() => settingsPanel.SetActive(false));
-        volumeSlider.onValueChanged.AddListener(OnVolumeChanged);
-        musicToggle.onValueChanged.AddListener(OnMusicToggle);
-        sfxToggle.onValueChanged.AddListener(OnSfxToggle);
-
-        // Load saved settings
+        BindButtons();
         LoadSettings();
     }
 
-    #region Button Handlers
+    // =========================
+    // Initialization
+    // =========================
+    void InitializeUI()
+    {
+        string username = PlayerPrefs.GetString("Username", "Guest");
+        int gold = PlayerPrefs.GetInt("Gold", 0);
+
+        welcomeText?.SetText($"Welcome, {username}");
+        goldText?.SetText($"Gold: {gold:N0}");
+        versionText?.SetText($"v{Application.version}");
+        logoText?.SetText("REALM\nOF ROYZ");
+
+        UpdateOnlineCountMock();
+    }
+
+    void BindButtons()
+    {
+        // Enter Game
+        if (enterGameButton != null)
+        {
+            enterGameButton.onClick.AddListener(OnEnterGameClicked);
+            AddPressTween(enterGameButton);
+        }
+
+        // Settings
+        if (settingsButton != null)
+        {
+            settingsButton.onClick.AddListener(OnSettingsClicked);
+            AddPressTween(settingsButton);
+        }
+
+        // Quit
+        if (quitButton != null)
+        {
+            quitButton.onClick.AddListener(OnQuitClicked);
+            AddPressTween(quitButton);
+        }
+
+        // Settings close
+        if (settingsCloseButton != null)
+        {
+            settingsCloseButton.onClick.AddListener(OnSettingsCloseClicked);
+            AddPressTween(settingsCloseButton);
+        }
+
+        // Settings sliders
+        volumeSlider?.onValueChanged.AddListener(OnVolumeChanged);
+        musicToggle?.onValueChanged.AddListener(OnMusicToggle);
+    }
+
+    // =========================
+    // Button Handlers
+    // =========================
     void OnEnterGameClicked()
     {
-        // Play button sound
-        PlayButtonSound();
-
-        // Fade out and load game
-        FadeOut();
-        Invoke(nameof(LoadGameScene), fadeDuration);
+        if (SceneLoader.Instance != null)
+            SceneLoader.Instance.LoadScene("GameScene");
+        else
+            Debug.LogError("SceneLoader.Instance is NULL");
     }
 
     void OnSettingsClicked()
     {
-        PlayButtonSound();
-        settingsPanel.SetActive(true);
+        settingsPanel?.SetActive(true);
+    }
+
+    void OnSettingsCloseClicked()
+    {
+        settingsPanel?.SetActive(false);
     }
 
     void OnQuitClicked()
     {
-        PlayButtonSound();
-
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
-            Application.Quit();
+        Application.Quit();
 #endif
     }
 
-    void OnRefreshLeaderboardClicked()
-    {
-        PlayButtonSound();
-        LoadLeaderboard();
-    }
-    #endregion
-
-    #region Leaderboard System
-    async void LoadLeaderboard()
-    {
-        // Show loading
-        leaderboardLoading.SetActive(true);
-        ClearLeaderboardUI();
-
-        // Simulate delay (replace with actual API call)
-        await Task.Delay(800);
-
-        // Get mock data (replace with server call)
-        leaderboardEntries = await GetMockLeaderboardData();
-
-        // Update UI
-        UpdateLeaderboardUI();
-
-        // Hide loading
-        leaderboardLoading.SetActive(false);
-    }
-
-    async Task<List<LeaderboardEntry>> GetMockLeaderboardData()
-    {
-        var entries = new List<LeaderboardEntry>();
-
-        // Generate mock data
-        string[] mockNames = { "Alex", "Morgan", "Taylor", "Jordan", "Casey", "Riley", "Quinn", "Dakota" };
-
-        for (int i = 0; i < 10; i++)
-        {
-            string name = mockNames[Random.Range(0, mockNames.Length)] + Random.Range(1, 999);
-            int gold = Random.Range(10000, 1000000);
-            int rank = i + 1;
-
-            entries.Add(new LeaderboardEntry
-            {
-                rank = rank,
-                playerName = name,
-                gold = gold,
-                isCurrentPlayer = name.Contains("Guest") // Mock check
-            });
-        }
-
-        return entries;
-    }
-
-    void UpdateLeaderboardUI()
-    {
-        foreach (var entry in leaderboardEntries)
-        {
-            GameObject entryObj = Instantiate(leaderboardEntryPrefab, leaderboardContent);
-            LeaderboardEntryUI entryUI = entryObj.GetComponent<LeaderboardEntryUI>();
-
-            if (entryUI != null)
-            {
-                entryUI.Setup(entry);
-            }
-        }
-    }
-
-    void ClearLeaderboardUI()
-    {
-        foreach (Transform child in leaderboardContent)
-        {
-            Destroy(child.gameObject);
-        }
-    }
-    #endregion
-
-    #region Settings System
+    // =========================
+    // Settings
+    // =========================
     void LoadSettings()
     {
-        volumeSlider.value = PlayerPrefs.GetFloat("Volume", 1f);
-        musicToggle.isOn = PlayerPrefs.GetInt("MusicEnabled", 1) == 1;
-        sfxToggle.isOn = PlayerPrefs.GetInt("SFXEnabled", 1) == 1;
+        float volume = PlayerPrefs.GetFloat("Volume", 1f);
+        bool musicEnabled = PlayerPrefs.GetInt("MusicEnabled", 1) == 1;
+
+        if (volumeSlider != null) volumeSlider.value = volume;
+        if (musicToggle != null) musicToggle.isOn = musicEnabled;
+
+        AudioListener.volume = volume;
     }
 
     void OnVolumeChanged(float value)
@@ -219,56 +153,31 @@ public class MainMenuManager : MonoBehaviour
     void OnMusicToggle(bool enabled)
     {
         PlayerPrefs.SetInt("MusicEnabled", enabled ? 1 : 0);
-        // Implement music toggle logic
     }
 
-    void OnSfxToggle(bool enabled)
+    // =========================
+    // Helper Methods
+    // =========================
+    void UpdateOnlineCountMock()
     {
-        PlayerPrefs.SetInt("SFXEnabled", enabled ? 1 : 0);
-        // Implement SFX toggle logic
+        onlineCountText?.SetText($"{Random.Range(50, 500)} players online");
     }
-    #endregion
 
-    #region Utility Methods
-    void UpdateOnlineCount()
+    // =========================
+    // DOTween Press Animation
+    // =========================
+    void AddPressTween(Button btn)
     {
-        int onlineCount = Random.Range(50, 500);
-        onlineCountText.text = $"{onlineCount} players online";
+        RectTransform rt = btn.GetComponent<RectTransform>();
+        if (rt == null) return;
 
-        // TODO: Get actual count from server
-        // StartCoroutine(FetchOnlineCount());
+        btn.onClick.AddListener(() =>
+        {
+            rt.DOKill();
+            rt.DOScale(pressScale, pressDuration).OnComplete(() =>
+            {
+                rt.DOScale(1f, pressDuration);
+            });
+        });
     }
-
-    void PlayButtonSound()
-    {
-        // TODO: Play button click sound
-        // AudioManager.Instance.PlaySFX("button_click");
-    }
-
-    void FadeIn()
-    {
-        fadePanel.color = Color.black;
-        fadePanel.CrossFadeAlpha(0f, fadeDuration, false);
-    }
-
-    void FadeOut()
-    {
-        fadePanel.CrossFadeAlpha(1f, fadeDuration, false);
-    }
-
-    void LoadGameScene()
-    {
-        SceneManager.LoadScene("GameScene");
-    }
-    #endregion
-}
-
-// Data Classes
-[System.Serializable]
-public class LeaderboardEntry
-{
-    public int rank;
-    public string playerName;
-    public int gold;
-    public bool isCurrentPlayer;
 }
