@@ -1,0 +1,54 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using DG.Tweening;
+
+public class UIPressTween : MonoBehaviour,
+    IPointerDownHandler,
+    IPointerUpHandler,
+    IPointerExitHandler
+{
+    [Header("Press Settings")]
+    public float pressedScale = 0.92f;
+    public float tweenDuration = 0.1f;
+    public Ease pressEase = Ease.OutQuad;
+    public Ease releaseEase = Ease.OutBack;
+
+    private RectTransform rect;
+    private Vector3 originalScale;
+    private Tween currentTween;
+
+    void Awake()
+    {
+        rect = GetComponent<RectTransform>();
+        originalScale = rect.localScale;
+    }
+
+    public void OnPointerDown(PointerEventData eventData)
+    {
+        PlayPress();
+    }
+
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        PlayRelease();
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        PlayRelease();
+    }
+
+    void PlayPress()
+    {
+        currentTween?.Kill();
+        currentTween = rect.DOScale(originalScale * pressedScale, tweenDuration)
+                           .SetEase(pressEase);
+    }
+
+    void PlayRelease()
+    {
+        currentTween?.Kill();
+        currentTween = rect.DOScale(originalScale, tweenDuration)
+                           .SetEase(releaseEase);
+    }
+}
