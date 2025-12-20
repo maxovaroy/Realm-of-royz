@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using System.Collections;
 
 public class SceneLoader : MonoBehaviour
 {
@@ -20,27 +21,40 @@ public class SceneLoader : MonoBehaviour
         else
         {
             Destroy(gameObject);
+            return;
         }
     }
 
     public void LoadScene(string sceneName)
     {
+        if (!gameObject.activeInHierarchy)
+        {
+            SceneManager.LoadScene(sceneName);
+            return;
+        }
+
         StartCoroutine(LoadSceneCoroutine(sceneName));
     }
 
-    private System.Collections.IEnumerator LoadSceneCoroutine(string sceneName)
+    private IEnumerator LoadSceneCoroutine(string sceneName)
     {
-        // Fade out
-        fadePanel.raycastTarget = true;
-        fadePanel.CrossFadeAlpha(1f, fadeDuration, false);
-        yield return new WaitForSeconds(fadeDuration);
+        if (fadePanel != null)
+        {
+            fadePanel.gameObject.SetActive(true);
+            fadePanel.raycastTarget = true;
+            fadePanel.CrossFadeAlpha(1f, fadeDuration, false);
+            yield return new WaitForSeconds(fadeDuration);
+        }
 
-        // Load scene
         SceneManager.LoadScene(sceneName);
 
-        // Fade in
-        fadePanel.CrossFadeAlpha(0f, fadeDuration, false);
-        yield return new WaitForSeconds(fadeDuration);
-        fadePanel.raycastTarget = false;
+        yield return null;
+
+        if (fadePanel != null)
+        {
+            fadePanel.CrossFadeAlpha(0f, fadeDuration, false);
+            yield return new WaitForSeconds(fadeDuration);
+            fadePanel.raycastTarget = false;
+        }
     }
 }
